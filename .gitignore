@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# Lambda build artifacts
+build/
+function.zip
+*.zip
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local config / secrets (never commit real values)
+.env
+*.local
+
+# Terraform / OpenTofu
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/.build/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+*.tfvars
+!*.tfvars.example
+crash.log

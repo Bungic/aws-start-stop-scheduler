@@ -1,0 +1,50 @@
+# Copy to terraform.tfvars and fill in. Never commit terraform.tfvars with
+# real values (the .gitignore already excludes it).
+
+region      = "eu-west-1"
+name_prefix = "start-stop-scheduler"
+
+# Weekday office hours, Istanbul time.
+start_cron        = "0 8 ? * MON-FRI *"
+stop_cron         = "0 20 ? * MON-FRI *"
+schedule_timezone = "Europe/Istanbul"
+
+# Tag that marks resources this scheduler manages.
+schedule_tag_key   = "Stopper"
+schedule_tag_value = "yes"
+
+# Resources carrying this tag are never stopped, even if also scheduled.
+protect_tag_key   = "DoNotStop"
+protect_tag_value = "true"
+
+# Turn features on as you need them.
+enable_ec2           = true
+enable_rds           = true
+enable_ecs           = false
+enable_aurora        = false
+enable_docdb         = false
+enable_neptune       = false
+enable_eks_nodegroup = false
+enable_karpenter     = false
+
+# Identifiers required only for the features you enable.
+# ecs_cluster        = "my-ecs-cluster"
+# eks_cluster_name   = "my-eks-cluster"
+# eks_nodegroup_name = "my-nodegroup"
+
+# Karpenter (only when enable_karpenter = true). Defaults assume the standard
+# Karpenter install; override if yours differs. Set the node tag value to your
+# NodeClass name to enable node termination (empty disables it as a guard).
+# karpenter_namespace      = "karpenter"
+# karpenter_deployment     = "karpenter"
+# karpenter_replicas       = 2
+# karpenter_node_tag_key   = "karpenter.k8s.aws/ec2nodeclass"
+# karpenter_node_tag_value = "node-provider"
+
+# Safety first: deploy with dry_run = true, watch a few cycles, then flip it off.
+dry_run      = true
+verify_state = false
+
+# Notifications (both optional).
+# slack_webhook_url  = "https://hooks.slack.com/services/XXX/YYY/ZZZ"
+# notification_email = "ops@example.com"

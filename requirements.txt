@@ -1,0 +1,6 @@
+# boto3 ships with the Lambda runtime; pin it for local tests only.
+boto3>=1.34
+
+# Only needed when ENABLE_KARPENTER=true. For a plain EC2/RDS or EKS-nodegroup
+# scheduler you can leave this out and ship a much smaller package.
+kubernetes>=29

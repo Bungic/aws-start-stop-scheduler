@@ -1,0 +1,104 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "DiscoverResources",
+            "Effect": "Allow",
+            "Action": [
+                "ec2:DescribeInstances",
+                "rds:DescribeDBInstances",
+                "rds:DescribeDBClusters",
+                "rds:ListTagsForResource"
+            ],
+            "Resource": "*"
+        },
+        {
+            "Sid": "StartStopEC2",
+            "Effect": "Allow",
+            "Action": [
+                "ec2:StartInstances",
+                "ec2:StopInstances"
+            ],
+            "Resource": "*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:ResourceTag/Stopper": "yes"
+                }
+            }
+        },
+        {
+            "Sid": "TerminateKarpenterNodes",
+            "Effect": "Allow",
+            "Action": "ec2:TerminateInstances",
+            "Resource": "*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:ResourceTag/karpenter.k8s.aws/ec2nodeclass": "node-provider"
+                }
+            }
+        },
+        {
+            "Sid": "StartStopRDSAndClusters",
+            "Effect": "Allow",
+            "Action": [
+                "rds:StartDBInstance",
+                "rds:StopDBInstance",
+                "rds:StartDBCluster",
+                "rds:StopDBCluster"
+            ],
+            "Resource": "*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:ResourceTag/Stopper": "yes"
+                }
+            }
+        },
+        {
+            "Sid": "DocDBNeptuneClusters",
+            "Effect": "Allow",
+            "Action": [
+                "docdb:DescribeDBClusters",
+                "neptune-db:*",
+                "rds:ListTagsForResource"
+            ],
+            "Resource": "*"
+        },
+        {
+            "Sid": "ECSServiceScaling",
+            "Effect": "Allow",
+            "Action": [
+                "ecs:ListServices",
+                "ecs:DescribeServices",
+                "ecs:UpdateService",
+                "ecs:TagResource",
+                "ecs:UntagResource"
+            ],
+            "Resource": "*"
+        },
+        {
+            "Sid": "EKSNodeGroupScaling",
+            "Effect": "Allow",
+            "Action": [
+                "eks:DescribeCluster",
+                "eks:UpdateNodegroupConfig"
+            ],
+            "Resource": "*"
+        },
+        {
+            "Sid": "PublishNotifications",
+            "Effect": "Allow",
+            "Action": "sns:Publish",
+            "Resource": "arn:aws:sns:*:*:*"
+        },
+        {
+            "Sid": "Logs",
+            "Effect": "Allow",
+            "Action": [
+                "logs:CreateLogGroup",
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+            ],
+            "Resource": "arn:aws:logs:*:*:*"
+        }
+    ]
+}
