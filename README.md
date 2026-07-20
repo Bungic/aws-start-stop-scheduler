@@ -1,5 +1,7 @@
 # aws-start-stop-scheduler
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![AWS Lambda](https://img.shields.io/badge/AWS%20Lambda-FF9900?logo=awslambda&logoColor=white)
+
 Two AWS Lambdas that start and stop tagged resources on a schedule, so dev and
 test environments aren't billed around the clock. Tag what you want managed,
 set a start cron and a stop cron, and the rest is automatic.
