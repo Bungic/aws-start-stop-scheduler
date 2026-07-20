@@ -319,3 +319,7 @@ pytest tests/ slack_forwarder/tests/
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+---
+
+Part of my cloud-engineering portfolio → **[frkangungor.com](https://frkangungor.com)**
