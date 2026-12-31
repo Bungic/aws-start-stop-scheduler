@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- IAM: removed `neptune-db:*` and `docdb:DescribeDBClusters`. Neptune and DocumentDB cluster calls authorise as `rds:`.
+- IAM: ECS writes now need the schedule tag and are limited to the one cluster; tag writes are limited to the count tag.
+- IAM: EKS rights are limited to the named cluster and node group; `sns:Publish` to the summary topic.
+- OpenTofu: policy statements are created only for enabled features.
+- Tests: the reference policy is checked against the calls in the code.
+
 ## 1.0.0 - 2026-06-01
 
 First release. Two scheduler lambdas that start and stop tagged AWS resources

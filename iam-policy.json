@@ -54,41 +54,69 @@
             }
         },
         {
-            "Sid": "DocDBNeptuneClusters",
+            "Sid": "ECSListServices",
             "Effect": "Allow",
-            "Action": [
-                "docdb:DescribeDBClusters",
-                "neptune-db:*",
-                "rds:ListTagsForResource"
-            ],
-            "Resource": "*"
+            "Action": "ecs:ListServices",
+            "Resource": "*",
+            "Condition": {
+                "ArnEquals": {
+                    "ecs:cluster": "arn:aws:ecs:*:*:cluster/ECS_CLUSTER_NAME"
+                }
+            }
         },
         {
-            "Sid": "ECSServiceScaling",
+            "Sid": "ECSDescribeServices",
+            "Effect": "Allow",
+            "Action": "ecs:DescribeServices",
+            "Resource": "arn:aws:ecs:*:*:service/ECS_CLUSTER_NAME/*"
+        },
+        {
+            "Sid": "ECSScaleTaggedServices",
+            "Effect": "Allow",
+            "Action": "ecs:UpdateService",
+            "Resource": "arn:aws:ecs:*:*:service/ECS_CLUSTER_NAME/*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:ResourceTag/Stopper": "yes"
+                }
+            }
+        },
+        {
+            "Sid": "ECSCountTagOnTaggedServices",
             "Effect": "Allow",
             "Action": [
-                "ecs:ListServices",
-                "ecs:DescribeServices",
-                "ecs:UpdateService",
                 "ecs:TagResource",
                 "ecs:UntagResource"
             ],
-            "Resource": "*"
+            "Resource": "arn:aws:ecs:*:*:service/ECS_CLUSTER_NAME/*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:ResourceTag/Stopper": "yes"
+                },
+                "ForAllValues:StringEquals": {
+                    "aws:TagKeys": [
+                        "scheduler:original-count"
+                    ]
+                }
+            }
         },
         {
-            "Sid": "EKSNodeGroupScaling",
+            "Sid": "EKSDescribeCluster",
             "Effect": "Allow",
-            "Action": [
-                "eks:DescribeCluster",
-                "eks:UpdateNodegroupConfig"
-            ],
-            "Resource": "*"
+            "Action": "eks:DescribeCluster",
+            "Resource": "arn:aws:eks:*:*:cluster/EKS_CLUSTER_NAME"
+        },
+        {
+            "Sid": "EKSScaleNodeGroup",
+            "Effect": "Allow",
+            "Action": "eks:UpdateNodegroupConfig",
+            "Resource": "arn:aws:eks:*:*:nodegroup/EKS_CLUSTER_NAME/EKS_NODEGROUP_NAME/*"
         },
         {
             "Sid": "PublishNotifications",
             "Effect": "Allow",
             "Action": "sns:Publish",
-            "Resource": "arn:aws:sns:*:*:*"
+            "Resource": "arn:aws:sns:*:*:start-stop-scheduler-summary"
         },
         {
             "Sid": "Logs",

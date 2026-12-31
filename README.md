@@ -121,11 +121,29 @@ anyone holding the URL shut the environment down, so this avoids that pattern
 entirely. In normal operation you don't call the URLs at all; the EventBridge
 schedules invoke the lambdas directly.
 
-**IAM least privilege.** The execution role only allows what each feature
-needs, and the start/stop and terminate actions are scoped with a tag condition
-(`aws:ResourceTag/<schedule-tag> = <value>`), so the role can't touch resources
-that aren't tagged for scheduling. See `iam-policy.json` for the reference
-policy; drop the statements for features you don't enable.
+**IAM least privilege.** The execution role allows only the API calls the code
+makes. Writes are narrowed like this:
+
+| Write | Narrowed by |
+|---|---|
+| EC2, RDS and cluster start/stop | the schedule tag (`aws:ResourceTag/Stopper = yes`) |
+| Karpenter node termination | the Karpenter node tag and its value |
+| ECS `UpdateService` | the schedule tag, inside the one ECS cluster |
+| ECS `TagResource` / `UntagResource` | the schedule tag, and only the count tag key |
+| EKS node group scaling | the ARN of the one node group (chosen by name, not by tag) |
+
+So EC2, RDS, cluster and ECS resources without the schedule tag cannot be changed
+by this role. The EKS node group is picked by its name and Karpenter nodes by
+their own tag. The Kubernetes side of Karpenter is controlled by cluster RBAC,
+not by IAM. The describe and list calls are read only and are not tag scoped.
+
+DocumentDB and Neptune need no `docdb:` or `neptune-db:` rights: their cluster
+APIs authorise as `rds:`.
+
+The OpenTofu module creates statements only for the features you enable.
+`iam-policy.json` is the reference policy for a manual setup with everything on:
+replace `ECS_CLUSTER_NAME`, `EKS_CLUSTER_NAME`, `EKS_NODEGROUP_NAME` and the tag
+values with yours, and delete the statements you do not need.
 
 **Environment variables.** Lambda encrypts environment variables at rest by
 default (AWS-managed KMS key). The scheduler's variables are non-secret config

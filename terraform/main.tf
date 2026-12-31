@@ -4,6 +4,13 @@ locals {
   account_id = data.aws_caller_identity.current.account_id
   slack_on   = var.slack_webhook_url != ""
 
+  clusters_on = var.enable_aurora || var.enable_docdb || var.enable_neptune
+
+  # ecs_cluster may be a name or an ARN; IAM needs the name inside the ARNs.
+  ecs_cluster_name = element(reverse(split("/", var.ecs_cluster)), 0)
+  ecs_cluster_arn  = "arn:aws:ecs:${var.region}:${local.account_id}:cluster/${local.ecs_cluster_name}"
+  ecs_service_arns = "arn:aws:ecs:${var.region}:${local.account_id}:service/${local.ecs_cluster_name}/*"
+
   # Environment shared by both scheduler lambdas. The per-lambda ACTION is
   # merged in below.
   common_env = {
@@ -98,49 +105,148 @@ resource "aws_iam_role" "scheduler" {
 }
 
 data "aws_iam_policy_document" "scheduler" {
-  statement {
-    sid       = "Discover"
-    actions   = ["ec2:DescribeInstances", "rds:DescribeDBInstances", "rds:DescribeDBClusters", "rds:ListTagsForResource"]
-    resources = ["*"]
-  }
-  statement {
-    sid       = "StartStopEC2"
-    actions   = ["ec2:StartInstances", "ec2:StopInstances"]
-    resources = ["*"]
-    condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceTag/${var.schedule_tag_key}"
-      values   = [var.schedule_tag_value]
+  dynamic "statement" {
+    for_each = var.enable_ec2 || var.enable_karpenter ? [1] : []
+    content {
+      sid       = "DiscoverEC2"
+      actions   = ["ec2:DescribeInstances"]
+      resources = ["*"]
     }
   }
-  statement {
-    sid       = "StartStopRDSClusters"
-    actions   = ["rds:StartDBInstance", "rds:StopDBInstance", "rds:StartDBCluster", "rds:StopDBCluster"]
-    resources = ["*"]
-    condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceTag/${var.schedule_tag_key}"
-      values   = [var.schedule_tag_value]
+  dynamic "statement" {
+    for_each = var.enable_rds ? [1] : []
+    content {
+      sid       = "DiscoverRDS"
+      actions   = ["rds:DescribeDBInstances", "rds:ListTagsForResource"]
+      resources = ["*"]
     }
   }
-  statement {
-    sid       = "ECS"
-    actions   = ["ecs:ListServices", "ecs:DescribeServices", "ecs:UpdateService", "ecs:TagResource", "ecs:UntagResource"]
-    resources = ["*"]
+  dynamic "statement" {
+    for_each = local.clusters_on ? [1] : []
+    content {
+      sid       = "DiscoverClusters"
+      actions   = ["rds:DescribeDBClusters", "rds:ListTagsForResource"]
+      resources = ["*"]
+    }
   }
-  statement {
-    sid       = "EKS"
-    actions   = ["eks:DescribeCluster", "eks:UpdateNodegroupConfig"]
-    resources = ["*"]
+  dynamic "statement" {
+    for_each = var.enable_ec2 ? [1] : []
+    content {
+      sid       = "StartStopEC2"
+      actions   = ["ec2:StartInstances", "ec2:StopInstances"]
+      resources = ["*"]
+      condition {
+        test     = "StringEquals"
+        variable = "aws:ResourceTag/${var.schedule_tag_key}"
+        values   = [var.schedule_tag_value]
+      }
+    }
   }
-  statement {
-    sid       = "TerminateKarpenter"
-    actions   = ["ec2:TerminateInstances"]
-    resources = ["*"]
-    condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceTag/${var.karpenter_node_tag_key}"
-      values   = [var.karpenter_node_tag_value]
+  dynamic "statement" {
+    for_each = var.enable_rds ? [1] : []
+    content {
+      sid       = "StartStopRDS"
+      actions   = ["rds:StartDBInstance", "rds:StopDBInstance"]
+      resources = ["*"]
+      condition {
+        test     = "StringEquals"
+        variable = "aws:ResourceTag/${var.schedule_tag_key}"
+        values   = [var.schedule_tag_value]
+      }
+    }
+  }
+  dynamic "statement" {
+    for_each = local.clusters_on ? [1] : []
+    content {
+      sid       = "StartStopClusters"
+      actions   = ["rds:StartDBCluster", "rds:StopDBCluster"]
+      resources = ["*"]
+      condition {
+        test     = "StringEquals"
+        variable = "aws:ResourceTag/${var.schedule_tag_key}"
+        values   = [var.schedule_tag_value]
+      }
+    }
+  }
+  dynamic "statement" {
+    for_each = var.enable_ecs ? [1] : []
+    content {
+      sid       = "ECSListServices"
+      actions   = ["ecs:ListServices"]
+      resources = ["*"]
+      condition {
+        test     = "ArnEquals"
+        variable = "ecs:cluster"
+        values   = [local.ecs_cluster_arn]
+      }
+    }
+  }
+  dynamic "statement" {
+    for_each = var.enable_ecs ? [1] : []
+    content {
+      sid       = "ECSDescribeServices"
+      actions   = ["ecs:DescribeServices"]
+      resources = [local.ecs_service_arns]
+    }
+  }
+  dynamic "statement" {
+    for_each = var.enable_ecs ? [1] : []
+    content {
+      sid       = "ECSScaleTaggedServices"
+      actions   = ["ecs:UpdateService"]
+      resources = [local.ecs_service_arns]
+      condition {
+        test     = "StringEquals"
+        variable = "aws:ResourceTag/${var.schedule_tag_key}"
+        values   = [var.schedule_tag_value]
+      }
+    }
+  }
+  dynamic "statement" {
+    for_each = var.enable_ecs ? [1] : []
+    content {
+      sid       = "ECSCountTagOnTaggedServices"
+      actions   = ["ecs:TagResource", "ecs:UntagResource"]
+      resources = [local.ecs_service_arns]
+      condition {
+        test     = "StringEquals"
+        variable = "aws:ResourceTag/${var.schedule_tag_key}"
+        values   = [var.schedule_tag_value]
+      }
+      condition {
+        test     = "ForAllValues:StringEquals"
+        variable = "aws:TagKeys"
+        values   = [var.ecs_count_tag_key]
+      }
+    }
+  }
+  dynamic "statement" {
+    for_each = var.enable_karpenter ? [1] : []
+    content {
+      sid       = "EKSDescribeCluster"
+      actions   = ["eks:DescribeCluster"]
+      resources = ["arn:aws:eks:${var.region}:${local.account_id}:cluster/${var.eks_cluster_name}"]
+    }
+  }
+  dynamic "statement" {
+    for_each = var.enable_eks_nodegroup ? [1] : []
+    content {
+      sid       = "EKSScaleNodeGroup"
+      actions   = ["eks:UpdateNodegroupConfig"]
+      resources = ["arn:aws:eks:${var.region}:${local.account_id}:nodegroup/${var.eks_cluster_name}/${var.eks_nodegroup_name}/*"]
+    }
+  }
+  dynamic "statement" {
+    for_each = var.enable_karpenter ? [1] : []
+    content {
+      sid       = "TerminateKarpenter"
+      actions   = ["ec2:TerminateInstances"]
+      resources = ["*"]
+      condition {
+        test     = "StringEquals"
+        variable = "aws:ResourceTag/${var.karpenter_node_tag_key}"
+        values   = [var.karpenter_node_tag_value]
+      }
     }
   }
   statement {
