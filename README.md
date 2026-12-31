@@ -143,7 +143,10 @@ APIs authorise as `rds:`.
 The OpenTofu module creates statements only for the features you enable.
 `iam-policy.json` is the reference policy for a manual setup with everything on:
 replace `ECS_CLUSTER_NAME`, `EKS_CLUSTER_NAME`, `EKS_NODEGROUP_NAME` and the tag
-values with yours, and delete the statements you do not need.
+values with yours, and delete the statements you do not need. Also change
+`start-stop-scheduler-summary` if your SNS topic has another name (a wrong name
+only logs an error and no summary arrives), and `scheduler:original-count` if you
+set `ECS_COUNT_TAG_KEY`.
 
 **Environment variables.** Lambda encrypts environment variables at rest by
 default (AWS-managed KMS key). The scheduler's variables are non-secret config
